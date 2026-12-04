@@ -5,10 +5,11 @@ description = "PostgreSQL Tuning and Analysis Tool"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "mcp>=1.9.2",
+    "mcp>=1.9.2,<2",  # FastMCP and the v1 transport API
     "psycopg[c]>=3.2.8",
     "humanize>=4.8.0",
-    "pglast==7.2.0",
+    "python-dotenv>=1.0.0",
+    "pglast==8.9",
     "attrs>=25.3.0",
     "psycopg-pool>=3.2.6",
     "pyjwt[crypto]>=2.12.1",
@@ -48,11 +49,11 @@ asyncio_default_fixture_loop_scope = "function"
 [dependency-groups]
 dev = [
     "docker>=7.1.0",
-    "pyright==1.1.398",
+    "pyright==1.1.414",
     "pytest-asyncio>=0.26.0",
     "pytest>=8.3.5",
     "respx>=0.22.0",
-    "ruff==0.11.2",
+    "ruff==0.17.6",
 ]
 
 [tool.black]
@@ -92,7 +93,6 @@ known-first-party = ["pg-airman-mcp"]
 [tool.pyright]
 typeCheckingMode = "standard"
 pythonVersion = "3.12"
-strictParameterNullChecking = true
 reportMissingTypeStubs = false
 # reportUnknownMemberType = true
 # reportUnknownParameterType = true

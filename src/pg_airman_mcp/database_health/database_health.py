@@ -18,7 +18,7 @@ ResponseType = list[types.TextContent | types.ImageContent | types.EmbeddedResou
 logger = logging.getLogger(__name__)
 
 
-class HealthType(str, Enum):
+class HealthType(str, Enum):  # noqa: UP042
     INDEX = "index"
     CONNECTION = "connection"
     VACUUM = "vacuum"

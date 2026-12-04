@@ -103,7 +103,10 @@ def create_postgres_container(version: str) -> Generator[tuple[str, str], None, 
             pytest.skip(f"PostgreSQL container failed to start: {logs[:500]}...")
 
         # Get assigned port
-        port = container.ports["5432/tcp"][0]["HostPort"]
+        port_bindings = container.ports.get("5432/tcp")
+        if not port_bindings:
+            pytest.skip("PostgreSQL container did not publish a port")
+        port = port_bindings[0]["HostPort"]
 
         # Wait for PostgreSQL to be ready
         deadline = time.time() + 60  # Increased timeout to 60 seconds
@@ -118,7 +121,11 @@ def create_postgres_container(version: str) -> Generator[tuple[str, str], None, 
                     is_ready = True
                     break
                 else:
-                    last_error = output.decode("utf-8")
+                    last_error = (
+                        output.decode("utf-8")
+                        if isinstance(output, bytes)
+                        else b"".join(output).decode("utf-8")
+                    )
                     logger.warning(f"PostgreSQL not ready yet: {last_error}")
             except Exception as e:
                 last_error = str(e)
@@ -141,7 +148,7 @@ def create_postgres_container(version: str) -> Generator[tuple[str, str], None, 
             pytest.skip(f"Timeout waiting for PostgreSQL to start: {last_error}")
 
         connection_string = (
-            f"postgresql://postgres:{postgres_password}@localhost:{port}/{postgres_db}"
+            f"postgresql://postgres:{postgres_password}@127.0.0.1:{port}/{postgres_db}"
         )
         logger.info(f"PostgreSQL connection string: {connection_string}")
 

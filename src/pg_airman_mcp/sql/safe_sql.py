@@ -4,7 +4,7 @@ import asyncio
 import logging
 import os
 import re
-from typing import Any, ClassVar, LiteralString, Optional
+from typing import Any, ClassVar, LiteralString
 
 import pglast
 from pglast.ast import (
@@ -900,8 +900,7 @@ class SafeSqlDriver(SqlDriver):
             # Get the right-hand side of the LIKE expression (the pattern)
             if (
                 isinstance(node.rexpr, A_Const)
-                and node.rexpr.val is not None
-                and hasattr(node.rexpr.val, "sval")
+                and isinstance(node.rexpr.val, String)
                 and node.rexpr.val.sval is not None
             ):
                 # Nothing to do for now
@@ -911,11 +910,12 @@ class SafeSqlDriver(SqlDriver):
 
         # Validate function calls
         if isinstance(node, FuncCall):
-            func_name = (
-                ".".join([str(n.sval) for n in node.funcname]).lower()
-                if node.funcname
-                else ""
-            )
+            name_parts = node.funcname or ()
+            if any(not isinstance(part, String) for part in name_parts):
+                raise ValueError("Invalid function name")
+            func_name = ".".join(
+                str(part.sval) for part in name_parts if isinstance(part, String)
+            ).lower()
             # Strip pg_catalog schema if present
             match = self.PG_CATALOG_PATTERN.match(func_name)
             unqualified_name = match.group(1) if match else func_name
@@ -938,7 +938,7 @@ class SafeSqlDriver(SqlDriver):
                 raise ValueError(f"CREATE EXTENSION {node.extname} is not supported")
 
         # Recursively validate all attributes that might be nodes
-        for attr_name in node.__slots__:
+        for attr_name in node:
             # Skip private attributes and methods
             if attr_name.startswith("_"):
                 continue
@@ -949,15 +949,15 @@ class SafeSqlDriver(SqlDriver):
                 # Skip attributes that don't exist (this is normal in pglast)
                 continue
 
-            # Handle lists and tuples of nodes
-            if isinstance(attr, list | tuple):
-                for item in attr:
-                    if isinstance(item, Node):
-                        self._validate_node(item)
+            self._validate_child(attr)
 
-            # Handle single nodes
-            elif isinstance(attr, Node):
-                self._validate_node(attr)
+    def _validate_child(self, child: object) -> None:
+        if isinstance(child, Node):
+            self._validate_node(child)
+        elif isinstance(child, list | tuple):
+            # RangeFunction.functions stores calls and column definitions in pairs.
+            for item in child:
+                self._validate_child(item)
 
     @staticmethod
     def _normalize_placeholders(query: str) -> str:
@@ -1017,7 +1017,7 @@ class SafeSqlDriver(SqlDriver):
         query: LiteralString,
         params: list[Any] | None = None,
         force_readonly: bool = True,  # do not use value passed in
-    ) -> Optional[list[SqlDriver.RowResult]]:  # noqa: UP007
+    ) -> list[SqlDriver.RowResult] | None:
         """Execute a query after validating it is safe"""
         self._validate(query)
 

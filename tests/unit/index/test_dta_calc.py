@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import pytest_asyncio
 from pglast import parse_sql
+from pglast.ast import SelectStmt
 
 from pg_airman_mcp.artifacts import ExplainPlanArtifact
 from pg_airman_mcp.index.dta_calc import (
@@ -175,7 +176,9 @@ async def test_generate_candidates(async_sql_driver, create_dta):
     dta = create_dta
 
     q1 = "SELECT * FROM users WHERE name = 'Alice'"
-    queries = [(q1, parse_sql(q1)[0].stmt, 1.0)]
+    statement = parse_sql(q1)[0].stmt
+    assert isinstance(statement, SelectStmt)
+    queries = [(q1, statement, 1.0)]
     candidates = await dta.generate_candidates(queries, set())
 
     assert any(c.table == "users" and c.columns == ("name",) for c in candidates)
@@ -949,6 +952,7 @@ async def test_condition_column_collector_simple(async_sql_driver):
     """Test basic functionality of ConditionColumnCollector."""
     query = "SELECT hobby FROM users WHERE name = 'Alice' AND age > 25"
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     collector = ColumnCollector()
     collector(parsed)
@@ -971,6 +975,7 @@ async def test_condition_column_collector_join(async_sql_driver):
     WHERE o.status = 'pending' AND u.active = true
     """
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     collector = ColumnCollector()
     collector(parsed)
@@ -1002,6 +1007,7 @@ async def test_condition_column_collector_with_alias(async_sql_driver):
     ORDER BY order_count DESC
     """  # noqa: E501
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     cond_collector = ConditionColumnCollector()
     cond_collector(parsed)
@@ -1043,6 +1049,7 @@ async def test_complex_query_with_alias_in_conditions(async_sql_driver):
     ORDER BY revenue DESC
     """
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     collector = ColumnCollector()
     collector(parsed)
@@ -1113,6 +1120,7 @@ async def test_extract_condition_columns(async_sql_driver):
     WHERE o.status = 'pending' AND u.active = true
     """
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     collector = ConditionColumnCollector()
     collector(parsed)
@@ -1132,6 +1140,7 @@ async def test_condition_collector_with_order_by(async_sql_driver):
     ORDER BY o.order_date DESC
     """
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     collector = ConditionColumnCollector()
     collector(parsed)
@@ -1155,6 +1164,7 @@ async def test_condition_collector_with_order_by_alias(async_sql_driver):
     ORDER BY order_count DESC
     """
     parsed = parse_sql(query)[0].stmt
+    assert parsed is not None
 
     collector = ConditionColumnCollector()
     collector(parsed)
@@ -1184,7 +1194,9 @@ async def test_enumerate_greedy_pareto_cost_benefit(async_sql_driver):
 
     # Create test queries
     q1 = "SELECT * FROM test_table WHERE col1 = 1"
-    queries = [(q1, parse_sql(q1)[0].stmt, 1.0)]
+    statement = parse_sql(q1)[0].stmt
+    assert isinstance(statement, SelectStmt)
+    queries = [(q1, statement, 1.0)]
 
     # Create candidate indexes
     candidate_indexes = set()
@@ -1282,7 +1294,7 @@ async def test_enumerate_greedy_pareto_cost_benefit(async_sql_driver):
     current_cost = base_cost
     (
         final_indexes_lower_threshold,
-        final_cost_lower_threshold,
+        _final_cost_lower_threshold,
     ) = await dta._enumerate_greedy(  # type: ignore
         queries, current_indexes, current_cost, candidate_indexes.copy()
     )
@@ -1297,7 +1309,7 @@ async def test_enumerate_greedy_pareto_cost_benefit(async_sql_driver):
     current_cost = base_cost
     (
         final_indexes_higher_threshold,
-        final_cost_higher_threshold,
+        _final_cost_higher_threshold,
     ) = await dta._enumerate_greedy(  # type: ignore
         queries, current_indexes, current_cost, candidate_indexes.copy()
     )

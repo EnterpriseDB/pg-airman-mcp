@@ -122,7 +122,7 @@ class TestPurposeValidator:
 
     def test_invalid_over_max_length(self):
         """48-character purpose is rejected to avoid pg_stat_activity truncation."""
-        with pytest.raises(ValidationError, match="47 characters or fewer.*63-byte"):
+        with pytest.raises(ValidationError, match=r"47 characters or fewer.*63-byte"):
             ServerSettings(purpose="a" * 48)
 
     def test_max_length_keeps_application_name_within_63_bytes(self):
