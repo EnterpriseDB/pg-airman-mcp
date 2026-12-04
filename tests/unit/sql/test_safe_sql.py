@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 import pytest_asyncio
+from pglast.ast import FuncCall, RangeFunction, String
 from psycopg.sql import SQL, Literal
 
 from pg_airman_mcp.sql import SafeSqlDriver, SqlDriver
@@ -27,6 +28,24 @@ async def test_select_statement(safe_driver, mock_sql_driver):
     mock_sql_driver.execute_query.assert_awaited_once_with(
         "/* enterprisedb */ " + query, params=None, force_readonly=True
     )
+
+
+@pytest.mark.asyncio
+async def test_allowed_function_in_from(safe_driver, mock_sql_driver):
+    query = "SELECT * FROM ROWS FROM (unnest(ARRAY[1]), unnest(ARRAY[2]))"
+    await safe_driver.execute_query(query)
+    mock_sql_driver.execute_query.assert_awaited_once()
+
+
+def test_nested_function_requires_allowlist_entry(safe_driver):
+    allowed = FuncCall(funcname=(String(sval="unnest"),))
+    unlisted = FuncCall(funcname=(String(sval="unlisted_test_function"),))
+    node = RangeFunction(functions=((allowed, None), (unlisted, None)))
+
+    with pytest.raises(
+        ValueError, match="Function unlisted_test_function is not allowed"
+    ):
+        safe_driver._validate_node(node)
 
 
 @pytest.mark.asyncio

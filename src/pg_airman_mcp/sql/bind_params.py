@@ -568,7 +568,7 @@ class SqlBindParams:
         try:
             # Parse the query
             parsed = parse_sql(query)
-            if not parsed:
+            if not parsed or parsed[0].stmt is None:
                 return [table_name]  # Return just the table name if parsing fails
 
             # Get the statement tree
@@ -867,7 +867,7 @@ class SqlBindParams:
         """Extract columns from a query using improved visitors."""
         try:
             parsed = parse_sql(query)
-            if not parsed:
+            if not parsed or parsed[0].stmt is None:
                 return {}
             stmt = parsed[0].stmt
             if not isinstance(stmt, SelectStmt):
